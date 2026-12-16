@@ -16,8 +16,8 @@ Taller de Resolución de Problemas 2, Universidad Austral.
 Hace falta Python 3.10 o superior y unos 1,5 GB libres.
 
 ```
-git clone <URL del repositorio>
-cd <carpeta del repositorio>
+git clone https://github.com/FranciscoM12/recomendador-peliculas.git
+cd recomendador-peliculas
 pip install -r requirements.txt
 python scripts/01_descargar_datos.py
 ```
