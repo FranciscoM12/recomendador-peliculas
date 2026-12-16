@@ -1,0 +1,15 @@
+# Claves: nunca se suben
+.env
+
+# Datos crudos: pesan ~1,3 GB, se bajan con scripts/01_descargar_datos.py
+data/raw/*
+# Excepción: el catálogo de Netflix AR es una foto de un día. Se comparte para
+# que las dos personas trabajen con el mismo.
+!data/raw/tmdb/
+
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.vscode/
+.idea/
