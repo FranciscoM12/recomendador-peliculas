@@ -1,0 +1,4 @@
+# Solo para la demo (demo/app.py). Instalar después de requirements.txt:
+#   .venv\Scripts\python -m pip install -r requirements-demo.txt
+streamlit==1.68.0
+pytest==9.2.0

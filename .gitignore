@@ -7,6 +7,9 @@ data/raw/*
 # que las dos personas trabajen con el mismo.
 !data/raw/tmdb/
 
+# Datos preparados para la demo (se generan con scripts/06_preparar_demo.py)
+data/demo/
+
 __pycache__/
 *.pyc
 .venv/

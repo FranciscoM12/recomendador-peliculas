@@ -1,0 +1,7 @@
+# La demo corre solo en esta computadora y no manda estadísticas de uso.
+[server]
+address = "localhost"
+headless = true
+
+[browser]
+gatherUsageStats = false

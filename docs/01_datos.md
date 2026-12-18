@@ -6,11 +6,11 @@ Fuente: https://grouplens.org/datasets/movielens/ · `data/raw/movielens/`
 
 | archivo | tamaño |
 |---|---|
+| README.txt | 0.0 MB |
 | checksums.txt | 0.0 MB |
 | links.csv | 2.0 MB |
 | movies.csv | 4.2 MB |
 | ratings.csv | 877.1 MB |
-| README.txt | 0.0 MB |
 | tags.csv | 72.4 MB |
 
 - **32,000,204 ratings** de **200,948 usuarios** sobre **84,432 películas** (de 87,585 en `movies.csv`).
@@ -49,25 +49,25 @@ Fuente: https://datasets.imdbws.com/ (se actualiza todos los días) · `data/raw
 
 | archivo | tamaño |
 |---|---|
-| title.basics.tsv.gz | 232.0 MB |
-| title.crew.tsv.gz | 84.6 MB |
+| title.basics.tsv.gz | 232.3 MB |
+| title.crew.tsv.gz | 84.7 MB |
 | title.ratings.tsv.gz | 8.8 MB |
 
-- `title.basics`: **13,059,219 títulos** de todo tipo; 763,396 son películas. Columnas: tipo, título, año, duración, géneros.
-- `title.crew`: directores y guionistas de 13,058,755 títulos (como códigos `nm…`).
-- `title.ratings`: rating promedio y cantidad de votos de 1,742,178 títulos.
+- `title.basics`: **13,076,469 títulos** de todo tipo; 764,046 son películas. Columnas: tipo, título, año, duración, géneros.
+- `title.crew`: directores y guionistas de 13,075,277 títulos (como códigos `nm…`).
+- `title.ratings`: rating promedio y cantidad de votos de 1,743,884 títulos.
 - **Cruce con MovieLens:** 87,351 de 87,585 películas de MovieLens (99.7%) se encuentran en IMDb vía `links.csv`.
 
 Títulos por tipo (los 6 más comunes):
 
 | tipo | títulos |
 |---|---|
-| tvEpisode | 10,116,354 |
-| short | 1,174,856 |
-| movie | 763,396 |
-| video | 334,823 |
-| tvSeries | 310,208 |
-| tvMovie | 157,425 |
+| tvEpisode | 10,130,507 |
+| short | 1,176,033 |
+| movie | 764,046 |
+| video | 335,097 |
+| tvSeries | 310,529 |
+| tvMovie | 157,486 |
 
 Ejemplo `title.basics` (películas):
 
@@ -89,21 +89,21 @@ Ejemplo `title.crew` y `title.ratings`:
 
 | tconst | averageRating | numVotes |
 |---|---|---|
-| tt0000001 | 5.7 | 2245 |
+| tt0000001 | 5.7 | 2247 |
 | tt0000002 | 5.4 | 330 |
-| tt0000003 | 6.4 | 2422 |
+| tt0000003 | 6.4 | 2423 |
 
 ## 3. Netflix Top 10 — qué se ve en la plataforma
 Fuente: https://www.netflix.com/tudum/top10 · `data/raw/netflix_top10/`
 
 | archivo | tamaño |
 |---|---|
-| all-weeks-countries.tsv | 33.6 MB |
+| all-weeks-countries.tsv | 33.8 MB |
 | all-weeks-global.tsv | 0.9 MB |
 
-- `all-weeks-countries`: Top 10 semanal de películas y series en **94 países**, 2021-07-04 a 2026-12-06. No trae horas vistas, solo la posición.
-- **Argentina:** 284 semanas; **1,427 películas** y 682 series distintas pasaron por el Top 10.
-- `all-weeks-global`: Top 10 mundial con **horas vistas** y vistas, separado en Films (English), Films (Non-English), TV (English), TV (Non-English); 2021-07-04 a 2026-12-06.
+- `all-weeks-countries`: Top 10 semanal de películas y series en **94 países**, 2021-07-04 a 2026-12-13. No trae horas vistas, solo la posición.
+- **Argentina:** 285 semanas; **1,431 películas** y 686 series distintas pasaron por el Top 10.
+- `all-weeks-global`: Top 10 mundial con **horas vistas** y vistas, separado en Films (English), Films (Non-English), TV (English), TV (Non-English); 2021-07-04 a 2026-12-13.
 
 Películas con más semanas en el Top 10 de Argentina:
 
@@ -116,27 +116,27 @@ Películas con más semanas en el Top 10 de Argentina:
 | Swapped | 9 |
 | Despicable Me 3 | 8 |
 | Hotel Transylvania 3: Summer Vacation | 8 |
-| The Super Mario Bros. Movie | 7 |
-| Paw Patrol: The Movie | 7 |
+| All Quiet on the Western Front | 7 |
 | Minions: The Rise of Gru | 7 |
+| Society of the Snow | 7 |
 
 Ejemplo `all-weeks-countries` (Argentina, última semana):
 
 | country_name | country_iso2 | week | category | weekly_rank | show_title | season_title | cumulative_weeks_in_top_10 |
 |---|---|---|---|---|---|---|---|
-| Argentina | AR | 2026-12-06 | Films | 1 | The Child | nan | 2 |
-| Argentina | AR | 2026-12-06 | Films | 2 | The Hunchback, Soul of Paris | nan | 2 |
-| Argentina | AR | 2026-12-06 | Films | 3 | Rio | nan | 1 |
-| Argentina | AR | 2026-12-06 | Films | 4 | Rio 2 | nan | 1 |
-| Argentina | AR | 2026-12-06 | Films | 5 | Tarot | nan | 2 |
+| Argentina | AR | 2026-12-13 | Films | 1 | Proxies | nan | 1 |
+| Argentina | AR | 2026-12-13 | Films | 2 | Bad Day | nan | 1 |
+| Argentina | AR | 2026-12-13 | Films | 3 | In a Holidaze | nan | 2 |
+| Argentina | AR | 2026-12-13 | Films | 4 | Real Steel | nan | 2 |
+| Argentina | AR | 2026-12-13 | Films | 5 | Nobody | nan | 3 |
 
 Ejemplo `all-weeks-global`:
 
 | week | category | weekly_rank | show_title | season_title | weekly_hours_viewed | runtime | weekly_views | cumulative_weeks_in_top_10 |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-06 | Films (English) | 1 | In a Holidaze | nan | 27000000 | 1.7833 | 15100000.0 | 1 |
-| 2026-12-06 | Films (English) | 2 | Dr. Seuss' The Grinch | nan | 14200000 | 1.4333 | 9900000.0 | 18 |
-| 2026-12-06 | Films (English) | 3 | The Super Mario Galaxy Movie | nan | 14200000 | 1.6333 | 8700000.0 | 1 |
+| 2026-12-13 | Films (English) | 1 | Bad Day | nan | 40400000 | 1.7167 | 23500000.0 | 1 |
+| 2026-12-13 | Films (English) | 2 | Dr. Seuss' The Grinch | nan | 24600000 | 1.4333 | 17200000.0 | 19 |
+| 2026-12-13 | Films (English) | 3 | In a Holidaze | nan | 20500000 | 1.7833 | 11500000.0 | 2 |
 
 ## 4. TMDB — qué películas hay hoy en Netflix Argentina
 Fuente: API de TMDB (`/discover/movie`, región AR, proveedor Netflix; datos de JustWatch) · `data/raw/tmdb/`
@@ -158,7 +158,7 @@ Idioma original:
 | hi | 9.2 |
 | ja | 3.8 |
 | id | 2.7 |
-| pt | 2.5 |
+| te | 2.5 |
 
 Ejemplo (las más populares hoy en TMDB):
 
