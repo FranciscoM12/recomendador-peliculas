@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from motor import (Modelo, archivos_a_usar, cargar_modelo, construir_indice, posteriores, series_del_historial, ease, es_episodio, explicar, guardar_modelo, gustos, leer_calificaciones,
+from motor import (Modelo, archivos_a_usar, pesar_por_antiguedad, cargar_modelo, construir_indice, posteriores, series_del_historial, ease, es_episodio, explicar, guardar_modelo, gustos, leer_calificaciones,
                    leer_historial, lista_nuevo, lugares_estreno, normalizar, parecidas, peliculas_vistas, recomendar,
                    reconocer, respuestas_a_calificaciones, rival, siguiente_tarjeta, utilidad_tarjetas, variantes_ml,
                    vector)
@@ -241,3 +241,83 @@ def test_posteriores_cuenta_solo_lo_no_reconocido():
                         "fecha": pd.to_datetime(["2024-01-01", "2024-01-01", "2024-01-01", "2020-01-01", "2025-01-01"]),
                         "estado": ["no reconocida", "reconocida", "episodio", "no reconocida", "no reconocida"]})
     assert posteriores(rec, "2023-10-13") == 1
+
+
+# ---------------------------------------------------------------- títulos de Netflix Argentina
+SUELTOS = pd.DataFrame([  # títulos de TMDB que Netflix Argentina escribe un poco distinto
+    (318, "Sueño de fuga", "es-MX"), (6548, "Dos policías rebeldes II", "es-ES"),
+    (5283, "La herencia del Sr. Deeds", "es-MX"), (95167, "Lórax: En Busca De La Trúfula Perdida", "es-MX"),
+    (3948, "Irene, Yo y Mi Otro Yo", "es-MX"), (86332, "Piratas del Caribe 4: Navegando Aguas Misteriosas", "es-MX"),
+    (6957, "El huésped", "es-ES"), (48516, "Los infiltrados", "es-MX"), (7001, "La noche más larga", "es-MX"),
+    (7002, "Amor y odio", "es-MX"), (7003, "Chicas pesadas", "es-MX"),
+    (7004, "Historias: El camino del héroe", "es-MX"), (7005, "Leyendas: El camino del héroe", "es-MX"),
+    (541, "Blade Runner (1982)", "movielens"), (7006, "Pink Floyd: The Final Cut (1983)", "movielens"),
+    (1975, "Mi primer beso", "es-ES"), (1991, "Mi primer beso", "es-MX"),        # España no le gana a México
+    (2002, "Noches blancas", "alt-AR"), (2019, "Noches blancas", "es-MX"),       # el de Netflix Latinoamérica gana
+    (1930, "Sin novedad en el frente", "es-MX"), (2022, "Sin novedad en el frente", "alt-AR"),
+], columns=["movieId", "titulo", "origen"]).assign(n_notas=100, en_ar=False)
+SUELTOS.loc[SUELTOS["movieId"].isin([1975, 2022]), "en_ar"] = True       # en el catálogo argentino hoy
+SUELTOS.loc[SUELTOS["movieId"].isin([2002, 1930]), "n_notas"] = 9999     # más notas no alcanza
+ITEMS_SUELTOS = SUELTOS["movieId"].to_numpy()
+
+
+def reconocidas(titulos):
+    rec = reconocer(pd.DataFrame({"titulo": titulos, "fecha": pd.NaT}), construir_indice(SUELTOS, ITEMS_SUELTOS), ITEMS_SUELTOS)
+    return {t: (e, None if pd.isna(m) else int(m), c) for t, e, m, c in rec[["titulo", "estado", "movieId", "como"]].itertuples(index=False)}
+
+
+def test_reconoce_plural_numero_romano_y_abreviatura():
+    r = reconocidas(["Sueños de fuga", "Dos policías rebeldes 2", "La herencia del señor Deeds"])
+    assert r == {"Sueños de fuga": ("reconocida", 318, "plural, número o abreviatura"),
+                 "Dos policías rebeldes 2": ("reconocida", 6548, "plural, número o abreviatura"),
+                 "La herencia del señor Deeds": ("reconocida", 5283, "plural, número o abreviatura")}
+
+
+def test_reconoce_articulo_de_mas_pero_no_cambia_uno_por_otro():
+    r = reconocidas(["El Lórax: En busca de la trúfula perdida", "El noche más larga", "La huésped", "El infiltrado"])
+    assert r["El Lórax: En busca de la trúfula perdida"] == ("reconocida", 95167, "artículo")
+    assert r["El noche más larga"][0] == "no reconocida"       # "la" no se cambia por "el"
+    assert r["La huésped"][0] == "no reconocida"               # títulos cortos: solo el título exacto
+    assert r["El infiltrado"][0] == "no reconocida"
+
+
+def test_reconoce_mismas_palabras_y_subtitulo_unico():
+    r = reconocidas(["Irene y yo... y mi otro yo", "Odio y amor", "Piratas del Caribe: Navegando aguas misteriosas",
+                     "Otra saga: El camino del héroe", "Blade Runner: The Final Cut"])
+    assert r["Irene y yo... y mi otro yo"] == ("reconocida", 3948, "mismas palabras")
+    assert r["Odio y amor"][0] == "no reconocida"              # con menos de 4 palabras distintas, no
+    assert r["Piratas del Caribe: Navegando aguas misteriosas"] == ("reconocida", 86332, "número de saga")
+    assert r["Otra saga: El camino del héroe"][0] == "no reconocida"   # mismo subtítulo, otra saga
+    assert r["Blade Runner: The Final Cut"] == ("reconocida", 541, "antes de \":\"")   # no es Pink Floyd: The Final Cut
+
+
+def test_si_un_titulo_lleva_a_varias_gana_el_titulo_mas_argentino():
+    r = reconocidas(["Mi primer beso", "Noches blancas", "Sin novedad en el frente"])
+    assert r["Mi primer beso"] == ("dudosa", 1991, "título exacto")   # está en el catálogo, pero con el título de España
+    assert r["Sin novedad en el frente"] == ("dudosa", 2022, "título exacto")   # en el catálogo con título latinoamericano
+    assert r["Noches blancas"] == ("dudosa", 2019, "título exacto")   # el alternativo argentino suele ser el del cine
+
+
+def test_piloto_y_el_resto_de_la_serie_son_episodios():
+    assert list(es_episodio(["Punto ciego: Piloto", "Punto ciego: Un grito perdido", "Kill Bill: Volumen 1",
+                             "Billions: Pilot"])) == [True, True, False, True]
+
+
+def test_la_secuela_no_se_confunde_y_el_titulo_exacto_dice_como():
+    r = reconocidas(["Chicas pesadas 2", "Chicas pesadas", "Amor y odio: Parte 1"])
+    assert r["Chicas pesadas 2"][0] == "no reconocida"
+    assert r["Chicas pesadas"] == ("reconocida", 7003, "título exacto")
+    assert r["Amor y odio: Parte 1"] == ("reconocida", 7002, "antes de \":\"")
+
+
+# ---------------------------------------------------------------- vida media de los gustos
+def test_pesar_por_antiguedad():
+    g = pd.DataFrame({"idx": [0, 1, 2, 3, 4],
+                      "fecha": pd.to_datetime(["2026-01-01", "2022-01-01", "2018-01-01", None, "2018-01-01"]),
+                      "origen": "vista", "peso": [1.0, 1.0, 2.0, 1.0, 0.0]})
+    assert pesar_por_antiguedad(g, None)["peso"].tolist() == [1.0, 1.0, 2.0, 1.0, 0.0]      # apagada: el sistema validado
+    assert pesar_por_antiguedad(g, 4)["peso"].round(3).tolist() == [1.0, 0.5, 0.5, 1.0, 0.0]
+    # 4 años: la mitad; 8 años: un cuarto de 2; sin fecha: sin cambio; "no me gusta" sigue en 0
+    assert pesar_por_antiguedad(g, 4, hasta="2030-01-01")["peso"].round(3).tolist()[:3] == [0.5, 0.25, 0.25]
+    assert pesar_por_antiguedad(g, 4, al_dia={2})["peso"].tolist()[2] == 2.0                  # respondida hoy en el Tinder
+    assert g["peso"].tolist() == [1.0, 1.0, 2.0, 1.0, 0.0]                                     # no cambia el original

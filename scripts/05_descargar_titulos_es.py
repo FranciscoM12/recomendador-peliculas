@@ -1,8 +1,10 @@
 """Descargar de TMDB los títulos en castellano de las películas que usa la demo.
 
-Las películas son las 4.000 con más notas de todo MovieLens (la misma regla que
-scripts/06_preparar_demo.py). Para cada una baja el título en español de Argentina,
-México y España, los títulos alternativos de Argentina y el título original, y escribe
+Las películas son las 16.000 con más notas de todo MovieLens (50 notas o más): las 4.000
+del modelo y las demás, para que la demo diga "fuera del modelo" y no "sin reconocer".
+Para cada una baja los títulos en español y los alternativos de todos los países de habla
+hispana (Netflix Argentina usa títulos que TMDB a veces guarda como de México, de otro
+país latinoamericano o como alternativos), más el título original, y escribe
 data/raw/tmdb_titulos/titulos_es.csv (movieId, tmdbId, titulo, origen). Con esos títulos
 la demo reconoce el historial de Netflix, que viene en castellano ("El origen" = Inception).
 Esa carpeta no se sube a GitHub. Necesita TMDB_API_KEY en .env.
@@ -24,12 +26,21 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 ML = ROOT / "data" / "raw" / "movielens"
 OUT_DIR = ROOT / "data" / "raw" / "tmdb_titulos"
-AVANCE = OUT_DIR / "avance.jsonl"
+AVANCE = OUT_DIR / "avance_v2.jsonl"      # v2: todos los países de habla hispana
 OUT = OUT_DIR / "titulos_es.csv"
 API = "https://api.themoviedb.org/3"
-HILOS = 8
-N_ITEMS = 4000
-ORIGENES = ["es-AR", "alt-AR", "es-MX", "es-ES", "original"]   # si un título se repite, queda el primero
+HILOS = 16
+N_ITEMS = 16000
+# Si un título se repite, queda el primer origen: lo más parecido a Netflix Argentina va primero.
+ORIGENES = ["es-AR", "alt-AR", "es-MX", "alt-MX", "es-latam", "alt-latam", "es-ES", "alt-ES", "original"]
+LATAM = {"CO", "CL", "PE", "VE", "UY", "EC", "BO", "PY", "CR", "GT", "HN", "NI", "PA", "SV", "DO", "PR", "CU", "US"}  # US: español de EE. UU.
+
+
+def _origen(tipo, pais):
+    """'es' o 'alt' según venga de translations o de alternative_titles; país AR, MX, ES o el resto de Latinoamérica."""
+    if pais in ("AR", "MX", "ES"):
+        return f"{tipo}-{pais}"
+    return f"{tipo}-latam" if pais in LATAM else None
 
 leer_clave = importlib.import_module("03_descargar_sinopsis").leer_clave
 
@@ -38,12 +49,14 @@ def titulos_de(datos):
     """Pares (título, origen) de una respuesta de TMDB, sin repetir el mismo texto."""
     por_origen = {o: [] for o in ORIGENES}
     for t in datos.get("translations", {}).get("translations", []):
-        origen = f"{t['iso_639_1']}-{t['iso_3166_1']}"
-        if origen in por_origen:
+        origen = _origen("es", t.get("iso_3166_1")) if t.get("iso_639_1") == "es" else None
+        if origen:
             por_origen[origen].append((t.get("data") or {}).get("title") or "")
     for t in datos.get("alternative_titles", {}).get("titles", []):
-        if t.get("iso_3166_1") == "AR":
-            por_origen["alt-AR"].append(t.get("title") or "")
+        pais = t.get("iso_3166_1")
+        origen = None if pais == "US" else _origen("alt", pais)     # los alternativos de EE. UU. están en inglés
+        if origen:
+            por_origen[origen].append(t.get("title") or "")
     por_origen["original"].append(datos.get("original_title") or "")
     vistos, out = set(), []
     for origen in ORIGENES:
@@ -79,7 +92,7 @@ def bajar(tmdb_id, clave):
 
 
 def peliculas():
-    """Las 4.000 con más notas de todo MovieLens, con su tmdbId."""
+    """Las 16.000 con más notas de todo MovieLens, con su tmdbId."""
     items = pd.read_csv(ML / "ratings.csv", usecols=["movieId"])["movieId"].value_counts().index[:N_ITEMS]
     links = pd.read_csv(ML / "links.csv").dropna(subset=["tmdbId"])
     tabla = links[links["movieId"].isin(items)][["movieId", "tmdbId"]].astype(int)

@@ -2,13 +2,14 @@
 
 Aprende de todo MovieLens (hasta el 13/10/2023): no mide nada, solo recomienda. La prueba
 final con 2023 ya se usó (docs/02_diseno.md) y este script no la toca.
-  - películas: las 4.000 con más notas (la misma regla que 05_descargar_titulos_es.py);
+  - películas: las 4.000 con más notas (05_descargar_titulos_es.py baja los títulos de las 16.000 con más notas,
+    para que las demás se reconozcan como "fuera del modelo");
   - EASE: G = XᵀX con las notas de 4 o más de los usuarios con 20 notas o más;
   - popularidad: notas de 4 o más en los últimos 90 días, + 1;
   - P(no me gusta) = (notas de 3,5 o menos + 1) / (notas + 2);
   - parte media de estrenos en los últimos 20 gustos de cada usuario;
   - títulos: los de MovieLens de todas las películas y los de TMDB en castellano
-    (data/raw/tmdb_titulos/titulos_es.csv, de 05_descargar_titulos_es.py);
+    de todos los países de habla hispana (data/raw/tmdb_titulos/titulos_es.csv, de 05_descargar_titulos_es.py);
   - las 5 tarjetas fijas del usuario nuevo (22_tinder_5.py, 2022).
 
   python scripts/06_preparar_demo.py

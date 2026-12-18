@@ -23,7 +23,7 @@ Consigna mínima (decir qué punto cubre cada decisión): 1) cruce MovieLens-IMD
 - **Datos personales:** `data/raw/netflix_personal/` es solo un caso de estudio y no se sube a git.
 - **`.env`** tiene la clave de TMDB: no mostrarla ni subirla.
 - No hacer commit ni push sin que lo pidan.
-- TMDB autorizó usar sus sinopsis con modelos de ML para este proyecto, y también sus títulos (confirmado el 18/12/2026, para la demo). Si se amplía el uso, preguntar si el permiso lo cubre.
+- TMDB autorizó usar sus sinopsis con modelos de ML para este proyecto, y también sus títulos y pósters (confirmado el 18/12/2026, para la demo). Si se amplía el uso, preguntar si el permiso lo cubre.
 
 ## Dónde quedó (18/12/2026)
 
@@ -47,14 +47,17 @@ Una página local que lee un historial de Netflix y muestra cada paso del sistem
 .venv\Scripts\python -m pip install -r requirements-demo.txt
 .venv\Scripts\python scripts/05_descargar_titulos_es.py
 .venv\Scripts\python scripts/06_preparar_demo.py
+.venv\Scripts\python scripts/07_descargar_posters.py
 ```
 
-- `05` baja de TMDB los títulos en castellano (pide la clave; unos minutos) y `06` arma `data/demo/` (unos 30 segundos). Ninguno de los dos se sube a git.
+- `05` baja de TMDB los títulos en castellano de todos los países de habla hispana para 16.000 películas (pide la clave; unos 11 minutos) y `06` arma `data/demo/` (unos 30 segundos). Ninguno de los dos se sube a git. Si `data/demo/` es de antes del 18/12/2026 a la noche, hay que correr los dos de nuevo: con los títulos viejos quedaban 206 títulos sin reconocer en vez de 96.
+- `07` baja los pósters de TMDB de las 4.000 películas del modelo a `data/demo/posters/` (pide la clave; unos 200 MB, no se suben). Sin pósters la demo funciona igual: muestra el título en su lugar.
 - Para abrirla: `.venv\Scripts\python -m streamlit run demo/app.py`, y en el navegador `http://localhost:8501`.
 - Corre solo en la computadora y Streamlit no manda estadísticas (`demo/.streamlit/config.toml`, vale desde cualquier carpeta). Los archivos de Netflix se leen ahí y no se suben.
 - El botón "Usar los archivos de ejemplo" aparece solo si están los de `data/raw/netflix_personal/`.
 - Pruebas: `.venv\Scripts\python -m pytest tests -v`. `scripts/prototipos/25_demo_igual_que_lista.py` comprueba que el motor de la demo da las mismas listas que `lista.py` (500 de 500 en 2022).
 - La demo aprende de todo MovieLens, incluido 2023, solo para recomendar: no mide nada.
+- "Vida media de tus gustos" arranca apagada (el sistema validado). Pesar lo reciente se midió después de la prueba final (`26_peso_reciente.py`): con 4 a 8 años suma +0,002 a +0,003 a la lista en 2022 y 2021, y queda solo en la demo.
 
 ## Preparar la PC con Windows
 

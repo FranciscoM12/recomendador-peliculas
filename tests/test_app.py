@@ -61,3 +61,15 @@ def test_app_aviso_del_tinder_se_borra_al_mover_parametros():
     assert any("Con tu última respuesta" in i.value for i in at.info)
     at.sidebar.select_slider[0].set_value(5000).run()
     assert not any("Con tu última respuesta" in i.value for i in at.info)
+
+
+@pytest.mark.skipif(not (ROOT / "data/raw/netflix_personal/calificaciones.csv").exists(), reason="sin archivos de ejemplo")
+def test_app_vida_media_de_los_gustos():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    boton(at, "Usar los archivos de ejemplo").click().run()
+    vida = next(s for s in at.select_slider if s.label.startswith("Vida media"))
+    assert vida.value == "apagada"                                    # arranca con el sistema validado
+    vida.set_value(4).run()
+    assert not at.exception
+    pesos = next(d.value for d in at.dataframe if "Origen" in d.value.columns)["Peso"]
+    assert not set(pesos) <= {"0,0", "1,0", "2,0", "0,00", "1,00", "2,00"}     # lo viejo ahora pesa menos

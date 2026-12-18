@@ -447,7 +447,32 @@ Con el mejor de 2022 (alfa 0,25), contra EASE actual (IC 95%):
 
 **Descartada:** *"no me gustó" con peso negativo.* Agrega un ajuste sin mejora. Lo que esta prueba no responde: si sirve cuando hay muy pocas respuestas, como en un usuario nuevo. Eso se mide en la decisión 7.
 
-### Falta
+### ¿Pesan más los gustos recientes? Un poco (medido después de la prueba final)
+
+Idea de Francisco del 18/12/2026, al probar la demo: lo que vio hace años quizás hoy no le gusta tanto. Script: `scripts/prototipos/26_peso_reciente.py`. EASE aprende igual (notas de 4 o más, λ = 1.000); solo cambia el vector de cada usuario al recomendar: cada gusto pesa 0,5 ^ (antigüedad / vida media). Con vida media de 4 años, un gusto de hace 4 años vale la mitad y uno de hace 8, un cuarto. En MovieLens la antigüedad mediana de un gusto es de 4 años, y el 40% de los usuarios evaluados tiene gustos que abarcan más de 3 años.
+
+Diferencia contra no pesar por antigüedad (NDCG@10, IC 95%):
+
+| Vida media | EASE solo, 2022 | EASE solo, 2021 | Lista, 2022 | Lista, 2021 | Lista, gustos de más de 3 años, 2022 |
+|---|---|---|---|---|---|
+| 8 años | +0,0062 [+0,0044; +0,0079] | +0,0075 [+0,0057; +0,0091] | +0,0028 [+0,0015; +0,0041] | +0,0019 [+0,0008; +0,0030] | +0,0062 [+0,0035; +0,0091] |
+| 4 años | +0,0072 [+0,0048; +0,0098] | +0,0098 [+0,0073; +0,0122] | +0,0026 [+0,0009; +0,0044] | +0,0022 [+0,0007; +0,0036] | +0,0053 [+0,0011; +0,0092] |
+| 2 años | +0,0064 [+0,0033; +0,0097] | +0,0103 [+0,0068; +0,0136] | +0,0004 [-0,0019; +0,0026] | +0,0007 [-0,0013; +0,0026] | -0,0000 [-0,0049; +0,0050] |
+| 1 año | +0,0014 [-0,0024; +0,0049] | +0,0069 [+0,0030; +0,0108] | -0,0046 [-0,0072; -0,0021] | -0,0043 [-0,0068; -0,0019] | -0,0115 [-0,0170; -0,0056] |
+| 6 meses | -0,0094 [-0,0135; -0,0050] | -0,0022 [-0,0065; +0,0024] | -0,0139 [-0,0165; -0,0108] | -0,0117 [-0,0148; -0,0088] | -0,0242 [-0,0302; -0,0184] |
+
+Sin vida media, la lista da 0,1916 en 2022 y 0,1691 en 2021 (50.000 usuarios), y EASE solo da 0,1462 y 0,1554.
+
+**Lo que muestra:**
+- **Pesar suave lo reciente ayuda, y se repite en los dos años.** Con 4 a 8 años de vida media, EASE solo mejora entre 0,006 y 0,010, y la lista entre 0,002 y 0,003. En los usuarios con gustos repartidos en más de 3 años, la mejora de la lista se duplica.
+- **En la lista suma menos que en EASE solo**, porque los lugares de estreno ya le dan lugar a lo actual.
+- **Pesar fuerte empeora:** con vida media de 1 año o menos, la lista pierde, porque casi descarta todo lo de antes.
+- Cuidado: en MovieLens la fecha es la de la nota, y mucha gente carga notas viejas de una vez. En Netflix la fecha es la de cuando la vio, así que el efecto podría ser mayor, pero no se puede medir con estos datos.
+- Se midió después de usar 2023, así que la prueba final no cubre este cambio.
+
+**Decidido (18/12/2026): solo en la demo, apagado al empezar.** El sistema validado queda igual, porque la prueba final con 2023 no cubre este cambio y no se puede volver a correr. La demo tiene un control "Vida media de tus gustos" (apagada, 8, 4, 2 o 1 año) para mostrar el efecto en vivo. Con el historial de ejemplo y 4 años, *Rápido y furioso* (2001) sale de la lista y cambian 4 de las 10; los gustos de 2015 y 2016 de la saga pasan a pesar entre 0,14 y 0,17. Lo respondido en el Tinder cuenta como de hoy.
+
+**Descartada:** *adoptarlo en el sistema con 4 años.* Suma +0,002 a +0,003 en la lista, pero el número de la prueba final dejaría de corresponder al sistema presentado. Queda como primera mejora para medir en el A/B test o en una próxima validación.
 
 - Nada en esta decisión: la parte personal es EASE solo, entrenado con todos los usuarios.
 

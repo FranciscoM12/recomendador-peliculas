@@ -20,11 +20,25 @@ import pandas as pd
 
 # ---------------------------------------------------------------- títulos
 ARTICULOS = r"The|A|An|La|Le|Les|L'|El|Los|Las|Il|Lo|Gli|I|Der|Die|Das|Den|Det|De|Het|O|Os|As|Un|Une|Ein|Eine"
-EPISODIO = re.compile(r"\b(temporada|capitulo|episodio|miniserie|serie limitada|season|episode|chapter)\b")
+EPISODIO = re.compile(r"\b(temporada|capitulo|episodio|miniserie|serie limitada|piloto|season|episode|chapter|pilot)\b")
 MIN_REPETICIONES = 3          # un comienzo antes de ":" en 3 títulos distintos o más es una serie
 FORMATOS = ["%m/%d/%y", "%d/%m/%y", "%m/%d/%Y", "%d/%m/%Y"]
 CALIFICACIONES = ("me_encanta", "me_gusta", "no_me_gusta")
 PULGARES = {1: "no_me_gusta", 2: "me_gusta", 3: "me_encanta"}   # "Thumbs Value" de Netflix
+# Reglas sueltas: Netflix Argentina escribe los títulos un poco distinto que TMDB
+# ("Sueños de fuga" / "Sueño de fuga", "Dos policías rebeldes 2" / "II", "señor" / "Sr.").
+ROMANOS = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8", "ix": "9"}
+ABREVIATURAS = {"sr": "senor", "sra": "senora", "srta": "senorita", "dr": "doctor", "dra": "doctora"}
+ARTICULO_INICIAL = {"el", "la", "los", "las", "lo", "un", "una", "the", "a", "an"}
+MIN_PALABRAS = 3          # con menos palabras ("La huésped", "El infiltrado") solo vale el título exacto
+MIN_DISTINTAS = 4         # "mismas palabras en otro orden" pide 4 palabras distintas o más
+SUBTITULO = re.compile(r":| - ")
+# Si un título lleva a varias películas, gana la que lo tiene con el origen más cercano a Netflix Argentina.
+# Netflix Argentina usa el título latinoamericano, que en TMDB casi siempre es el de México ("Sueños de fuga");
+# el alternativo argentino suele ser el del estreno en cine ("Sueños de libertad").
+CERCANIA = {"es-AR": 0, "es-MX": 0, "alt-AR": 1, "alt-MX": 1, "es-latam": 2, "alt-latam": 2,
+            "movielens": 3, "original": 3, "es-ES": 4, "alt-ES": 4}
+LATINOAMERICANO = 2       # cercanía hasta la que un título cuenta como latinoamericano
 
 
 def _sin_acentos(t):
@@ -47,6 +61,43 @@ def variantes_ml(titulo):
         m = re.match(rf"^(.*), ({ARTICULOS})$", p)
         out.append(normalizar(f"{m.group(2)} {m.group(1)}" if m else p))
     return [c for c in out if c]
+
+
+def _palabras(titulo_normalizado):
+    """Palabras sin plural (4 letras o más), con números romanos como dígitos y abreviaturas completas.
+    El número de secuela queda en la clave: "Chicas pesadas 2" nunca es "Chicas pesadas"."""
+    out = []
+    for w in titulo_normalizado.split():
+        w = ROMANOS.get(w, ABREVIATURAS.get(w, w))
+        out.append(w[:-1] if len(w) >= 4 and w.endswith("s") and not w.isdigit() else w)
+    return out
+
+
+def _saga(crudo):
+    """'Piratas del Caribe 4: Navegando aguas misteriosas' -> 'piratas del caribe : navegando agua misteriosa':
+    el comienzo sin el número de la saga y el subtítulo entero (de 3 palabras o más). None si no hay subtítulo."""
+    partes = SUBTITULO.split(str(crudo), maxsplit=1)
+    if len(partes) != 2:
+        return None
+    comienzo = [w for w in _palabras(normalizar(partes[0])) if not w.isdigit()]
+    sub = _palabras(normalizar(partes[1]))
+    return " ".join(comienzo) + " : " + " ".join(sub) if comienzo and len(sub) >= MIN_PALABRAS else None
+
+
+def claves_sueltas(normalizado, crudo=None):
+    """Claves de un título del índice: (regla, clave). El título del historial se busca con las mismas
+    reglas en reconocer(); un artículo se puede sobrar de un lado, pero nunca se cambia por otro."""
+    w, out = _palabras(normalizado), []
+    if len(w) >= MIN_PALABRAS:
+        out.append(("suelta", " ".join(w)))
+    if len(w) > MIN_PALABRAS and w[0] in ARTICULO_INICIAL:
+        out.append(("sin artículo", " ".join(w[1:])))
+    if len(set(w)) >= MIN_DISTINTAS:
+        out.append(("palabras", "|".join(sorted(set(w)))))
+    saga = _saga(crudo) if crudo else None
+    if saga:
+        out.append(("saga", saga))
+    return out
 
 
 # ---------------------------------------------------------------- archivos
@@ -95,55 +146,94 @@ def es_episodio(titulos):
     prefijo = t.str.split(":").str[0].str.strip().where(t.str.contains(":"))
     cuenta = prefijo[~t.duplicated()].value_counts()        # títulos distintos: volver a ver una película no la hace serie
     palabra = t.map(lambda x: ":" in x and bool(EPISODIO.search(_sin_acentos(x.split(":", 1)[1]))))
-    return (palabra | prefijo.map(cuenta).fillna(0).ge(MIN_REPETICIONES)).to_numpy()
+    de_serie = prefijo.isin(set(prefijo[palabra]))           # "Punto ciego: Piloto" hace serie a "Punto ciego: …"
+    return (palabra | de_serie | prefijo.map(cuenta).fillna(0).ge(MIN_REPETICIONES)).to_numpy()
 
 
 @dataclass
 class Indice:
     por_titulo: dict          # título normalizado -> movieIds, ordenados por preferencia
+    sueltas: dict = None      # (regla, clave suelta) -> movieIds, ordenados igual
 
 
 def construir_indice(nombres, items):
-    """Todos los títulos de cada película. Si un título lleva a varias, primero la que está hoy
-    en Netflix Argentina, después la que está entre las películas del modelo y después la de más notas."""
+    """Todos los títulos de cada película. Si un título lleva a varias, primero la que está hoy en Netflix
+    Argentina con ese título latinoamericano ("Sin novedad en el frente" de 2022); después la del origen más
+    cercano a Netflix Argentina (CERCANIA: el de México, los alternativos de Argentina y México, el resto de
+    Latinoamérica, el original y España: "Mi primer beso" es My Girl y no el título español de The Kissing Booth);
+    después la que está en el catálogo, la que está entre las del modelo y la de más notas."""
     en_modelo = set(np.asarray(items).tolist())
     datos = nombres.groupby("movieId").agg(en_ar=("en_ar", "max"), n_notas=("n_notas", "max"))
-    por_titulo = {}
+    por_titulo, sueltas = {}, {}            # clave -> {movieId: cercanía del mejor origen con esa clave}
     for movie_id, titulo, origen in nombres[["movieId", "titulo", "origen"]].itertuples(index=False):
-        claves = variantes_ml(titulo) if origen == "movielens" else [normalizar(titulo)]
-        for c in claves:
+        cerca = CERCANIA.get(origen, CERCANIA["original"])
+        if origen == "movielens":
+            claves = variantes_ml(titulo)
+            crudo = re.sub(r"\s*\(\d{4}[^()]*\)\s*$", "", str(titulo)).split(" (")[0]
+        else:
+            claves, crudo = [normalizar(titulo)], titulo
+        for i, c in enumerate(claves):
             if c:
-                por_titulo.setdefault(c, set()).add(int(movie_id))
-    orden = lambda m: (not bool(datos.at[m, "en_ar"]), m not in en_modelo, -datos.at[m, "n_notas"])
-    return Indice({c: sorted(ms, key=orden) for c, ms in por_titulo.items()})
+                for d, k in [(por_titulo, c)] + [(sueltas, k) for k in claves_sueltas(c, crudo if i == 0 else None)]:
+                    ms = d.setdefault(k, {})
+                    ms[int(movie_id)] = min(ms.get(int(movie_id), 9), cerca)
+    def orden(ms):
+        def clave(m):
+            en_ar = bool(datos.at[m, "en_ar"])
+            return (not (en_ar and ms[m] <= LATINOAMERICANO), ms[m], not en_ar, m not in en_modelo, -datos.at[m, "n_notas"])
+        return clave
+    return Indice({c: sorted(ms, key=orden(ms)) for c, ms in por_titulo.items()},
+                  {k: sorted(ms, key=orden(ms)) for k, ms in sueltas.items()})
+
+
+def _buscar_suelto(t, indice):
+    """Reglas sueltas para un título que no está tal cual: (movieIds, cómo) o (None, "")."""
+    s = indice.sueltas or {}
+    w = _palabras(normalizar(t))
+    if len(w) >= MIN_PALABRAS:
+        if ("suelta", " ".join(w)) in s:
+            return s[("suelta", " ".join(w))], "plural, número o abreviatura"
+        if w[0] in ARTICULO_INICIAL and len(w) > MIN_PALABRAS and ("suelta", " ".join(w[1:])) in s:
+            return s[("suelta", " ".join(w[1:]))], "artículo"          # le sobra el artículo al de Netflix
+        if w[0] not in ARTICULO_INICIAL and ("sin artículo", " ".join(w)) in s:
+            return s[("sin artículo", " ".join(w))], "artículo"        # le falta el artículo al de Netflix
+    if len(set(w)) >= MIN_DISTINTAS and ("palabras", "|".join(sorted(set(w)))) in s:
+        return s[("palabras", "|".join(sorted(set(w))))], "mismas palabras"
+    saga = _saga(t)
+    if saga and len(s.get(("saga", saga), [])) == 1:
+        return s[("saga", saga)], "número de saga"         # Netflix sacó el número: solo si es una sola película
+    return None, ""
 
 
 def reconocer(hist, indice, items):
-    """Agrega estado, movieId, idx y opciones a cada línea. Primero el título entero, después
-    si es episodio y por último lo que va antes del primer ":"."""
+    """Agrega estado, movieId, idx, opciones y cómo se reconoció a cada línea. Primero el título entero,
+    después si es episodio, después las reglas sueltas y por último lo que va antes del primer ":"."""
     pos = {int(m): i for i, m in enumerate(np.asarray(items))}
     unicos = hist["titulo"].astype(str).drop_duplicates()
     episodio = dict(zip(unicos, es_episodio(unicos)))
     resultado = {}
     for t in unicos:
-        cands = indice.por_titulo.get(normalizar(t))
+        cands, como = indice.por_titulo.get(normalizar(t)), "título exacto"
         if cands is None and episodio[t]:
-            resultado[t] = ("episodio", pd.NA, -1, 0)
+            resultado[t] = ("episodio", pd.NA, -1, 0, "")
             continue
-        if cands is None and ":" in t:
-            cands = indice.por_titulo.get(normalizar(t.split(":")[0]))
         if cands is None:
-            resultado[t] = ("no reconocida", pd.NA, -1, 0)
+            cands, como = _buscar_suelto(t, indice)
+        if cands is None and ":" in t:
+            cands, como = indice.por_titulo.get(normalizar(t.split(":")[0])), "antes de \":\""
+        if cands is None:
+            resultado[t] = ("no reconocida", pd.NA, -1, 0, "")
             continue
         m = cands[0]
         estado = "fuera del modelo" if m not in pos else ("dudosa" if len(cands) > 1 else "reconocida")
-        resultado[t] = (estado, m, pos.get(m, -1), len(cands))
+        resultado[t] = (estado, m, pos.get(m, -1), len(cands), como)
     out = hist.copy()
     filas = [resultado[t] for t in out["titulo"].astype(str)]
     out["estado"] = pd.Series([f[0] for f in filas], index=out.index, dtype=object)
     out["movieId"] = pd.array([f[1] for f in filas], dtype="Int64")
     out["idx"] = np.array([f[2] for f in filas], dtype=int)
     out["opciones"] = np.array([f[3] for f in filas], dtype=int)
+    out["como"] = pd.Series([f[4] for f in filas], index=out.index, dtype=object)
     return out
 
 
@@ -295,6 +385,19 @@ def gustos(vistas, calif, peso_encanta=2.0, peso_visto=1.0):
     mejor = todo.sort_values(["prioridad", "fecha"], kind="stable").drop_duplicates("idx", keep="last")
     out = mejor.set_index("idx")[["origen", "peso"]].assign(fecha=fecha).reset_index()
     return out.sort_values("idx", kind="stable").reset_index(drop=True)[cols]
+
+
+def pesar_por_antiguedad(g, vida_media=None, hasta=None, al_dia=()):
+    """Cada peso por 0,5 ^ (años desde que la viste / vida_media), contando hasta `hasta` (si falta, lo último
+    que viste). Las de `al_dia` (respondidas hoy en el Tinder) y las que no tienen fecha no cambian.
+    Sin vida media devuelve g tal cual: es el sistema validado. Medido en 26_peso_reciente.py."""
+    if not vida_media or not len(g):
+        return g
+    fechas = pd.to_datetime(g["fecha"])
+    hasta = pd.Timestamp(hasta) if hasta is not None else fechas.max()
+    anios = ((hasta - fechas).dt.days / 365.25).clip(lower=0).fillna(0).to_numpy()
+    anios[g["idx"].isin(list(al_dia)).to_numpy()] = 0
+    return g.assign(peso=g["peso"].to_numpy(float) * 0.5 ** (anios / vida_media))
 
 
 def vector(g, n):
